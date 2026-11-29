@@ -1,6 +1,9 @@
 package com.entry.auth;
 
 import com.entry.auth.dto.AuthResponse;
+import com.entry.auth.dto.ForgotPasswordRequest;
+import com.entry.auth.dto.ResetPasswordRequest;
+import com.entry.auth.dto.VerifyEmailRequest;
 import com.entry.auth.dto.LoginRequest;
 import com.entry.auth.dto.RegisterRequest;
 import com.entry.common.config.AppProperties;
@@ -36,6 +39,25 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
         return withCookie(HttpStatus.OK, authService.login(request));
+    }
+
+    @PostMapping("/verify-email")
+    public ResponseEntity<Void> verifyEmail(@Valid @RequestBody VerifyEmailRequest request) {
+        authService.verifyEmail(request.token());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        authService.forgotPassword(request.email());
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Logs out every session of the user; they sign in again with the new password. */
+    @PostMapping("/reset-password")
+    public ResponseEntity<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        authService.resetPassword(request.token(), request.password());
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/refresh")

@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.entry.TestcontainersConfiguration;
+import com.entry.support.ApiTestSupport;
+import com.entry.support.TestInbox;
 import com.jayway.jsonpath.JsonPath;
 import java.lang.reflect.Type;
 import java.net.URI;
@@ -110,10 +112,12 @@ class WebSocketIntegrationTest {
 
     /** @return [accessToken, entranceId] */
     private String[] registerAdmin() throws Exception {
+        String email = UUID.randomUUID() + "@example.com";
         String body = postJson("/api/auth/register", null, """
-                {"email": "%s@example.com", "password": "password123", "firstName": "Ws", "lastName": "Tester",
-                 "floor": "1", "apartment": "1", "newEntrance": {"name": "E", "address": "A"}}"""
-                .formatted(UUID.randomUUID()));
+                {"email": "%s", "password": "password123", "firstName": "Ws", "lastName": "Tester",
+                 "floor": "1", "apartment": "1", %s}"""
+                .formatted(email, ApiTestSupport.newEntranceJson("E", "A", "1", "", "City-" + UUID.randomUUID())));
+        postJson("/api/auth/verify-email", null, "{\"token\": \"" + TestInbox.awaitToken(email, 1) + "\"}");
         return new String[] {JsonPath.read(body, "$.accessToken"), JsonPath.read(body, "$.user.entrance.id")};
     }
 

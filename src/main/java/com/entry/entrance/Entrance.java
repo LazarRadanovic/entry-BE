@@ -1,6 +1,9 @@
 package com.entry.entrance;
 
+import com.entry.billing.trial.TrialDeniedReason;
 import jakarta.persistence.Column;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -26,8 +29,26 @@ public class Entrance {
     @Column(nullable = false, length = 100)
     private String name;
 
+    /** Display address, e.g. "Beogradska 12, Beograd". */
     @Column(nullable = false, length = 200)
     private String address;
+
+    // Structured address; null for entrances created before it existed.
+    @Column(length = 100)
+    private String street;
+
+    @Column(name = "house_number", length = 20)
+    private String houseNumber;
+
+    @Column(name = "entrance_number", length = 10)
+    private String entranceNumber;
+
+    @Column(length = 60)
+    private String city;
+
+    /** {@link com.entry.billing.trial.AddressKey} of the structured address. */
+    @Column(name = "address_key", length = 300)
+    private String addressKey;
 
     @Column(name = "invite_code", nullable = false, unique = true, length = 16)
     private String inviteCode;
@@ -40,6 +61,14 @@ public class Entrance {
     /** End of the free trial every new entrance gets. */
     @Column(name = "trial_ends_at", nullable = false)
     private Instant trialEndsAt;
+
+    /** Null until the admin confirms their email; the trial is granted or refused then (TrialService). */
+    @Column(name = "trial_decided_at")
+    private Instant trialDecidedAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "trial_denied_reason", length = 20)
+    private TrialDeniedReason trialDeniedReason;
 
     @Column(name = "stripe_customer_id", unique = true, length = 100)
     private String stripeCustomerId;

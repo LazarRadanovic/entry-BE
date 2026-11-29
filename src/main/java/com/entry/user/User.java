@@ -66,7 +66,15 @@ public class User {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
+    /** Null until the user clicks the link in the verification email (or resets their password). */
+    @Column(name = "email_verified_at")
+    private Instant emailVerifiedAt;
+
     public boolean isActive() {
         return status == UserStatus.ACTIVE;
+    }
+
+    public boolean isEmailVerified() {
+        return emailVerifiedAt != null;
     }
 }

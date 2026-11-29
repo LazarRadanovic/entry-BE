@@ -158,6 +158,7 @@ public class BillingService {
                 state == BillingState.EXPIRED,
                 e.getTrialEndsAt(),
                 daysLeft,
+                e.getTrialDeniedReason(),
                 e.getCurrentPeriodEnd(),
                 e.isCancelAtPeriodEnd(),
                 props.billing().priceLabel(),

@@ -28,8 +28,8 @@ public final class ApiTestSupport {
 
     /** Registers a user who creates a new entrance (ACTIVE admin). */
     public Member newAdmin(String firstName) throws Exception {
-        MvcResult r = register(firstName, "\"newEntrance\": {\"name\": \"Entrance " + UUID.randomUUID()
-                + "\", \"address\": \"Test Street 1\"}");
+        MvcResult r = register(firstName, newEntranceJson("Entrance " + UUID.randomUUID(), "Test Street", "1", "",
+                "Testgrad " + UUID.randomUUID()));
         return member(r);
     }
 
@@ -44,18 +44,38 @@ public final class ApiTestSupport {
         return pending;
     }
 
+    /** {@code "newEntrance": {...}} for a register body. A random city keeps tests from sharing a trial claim. */
+    public static String newEntranceJson(String name, String street, String houseNumber, String entranceNumber,
+            String city) {
+        return """
+                "newEntrance": {"name": "%s", "street": "%s", "houseNumber": "%s", "entranceNumber": "%s", "city": "%s"}"""
+                .formatted(name, street, houseNumber, entranceNumber, city);
+    }
+
     public static String json(MvcResult r, String path) throws Exception {
         Object value = JsonPath.read(r.getResponse().getContentAsString(), path);
         return value == null ? null : value.toString();
     }
 
+    /** Registers and confirms the email through the link in the verification email. */
     private MvcResult register(String firstName, String entranceJson) throws Exception {
-        return mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
-                        {"email": "%s@example.com", "password": "password123", "firstName": "%s",
+        String email = UUID.randomUUID() + "@example.com";
+        MvcResult r = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"email": "%s", "password": "password123", "firstName": "%s",
                          "lastName": "Tester", "floor": "3", "apartment": "9", %s}"""
-                        .formatted(UUID.randomUUID(), firstName, entranceJson)))
+                        .formatted(email, firstName, entranceJson)))
                 .andExpect(status().isCreated())
                 .andReturn();
+        verifyEmail(mvc, email);
+        return r;
+    }
+
+    /** Opens the newest verification link sent to {@code email}. */
+    public static void verifyEmail(MockMvc mvc, String email) throws Exception {
+        String token = TestInbox.awaitToken(email, 1);
+        mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\": \"" + token + "\"}"))
+                .andExpect(status().isNoContent());
     }
 
     private static Member member(MvcResult r) throws Exception {

@@ -18,7 +18,8 @@ public record AppProperties(
         @Valid @NotNull Cors cors,
         @Valid @NotNull Storage storage,
         @Valid @NotNull Push push,
-        @Valid @NotNull Billing billing) {
+        @Valid @NotNull Billing billing,
+        @Valid @NotNull Mail mail) {
 
     public record Jwt(
             @NotBlank String secret,
@@ -49,6 +50,18 @@ public record AppProperties(
             return stripeSecretKey != null && !stripeSecretKey.isBlank()
                     && stripePriceId != null && !stripePriceId.isBlank();
         }
+    }
+
+    /**
+     * Account emails (verification, password reset). SMTP itself is Spring's {@code spring.mail.*};
+     * when no {@code spring.mail.host} is set the emails are only written to the log (local dev).
+     * Links point at {@code billing.appUrl} (the frontend).
+     */
+    public record Mail(
+            @NotBlank String from,
+            @NotNull Duration verifyTokenTtl,
+            @NotNull Duration resetTokenTtl,
+            @NotNull Duration resendCooldown) {
     }
 
     /** Push is disabled when the keys are blank. */

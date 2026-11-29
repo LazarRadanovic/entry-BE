@@ -29,10 +29,10 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
  * Access rules:
  * <ul>
  *   <li>{@code /api/auth/**}, docs, health, websocket handshake: public (websocket is authenticated on STOMP CONNECT)</li>
- *   <li>{@code /api/users/me/**}, {@code /api/push/**}: any logged-in user, including PENDING ones
- *       (the "waiting for approval" screen, and push so they hear about approval)</li>
- *   <li>{@code /api/admin/**}: ACTIVE entrance admins</li>
- *   <li>everything else under {@code /api/**}: ACTIVE members</li>
+ *   <li>{@code /api/users/me/**}, {@code /api/push/**}: any logged-in user, including PENDING and unverified ones
+ *       (the "waiting for approval" / "check your email" screens, and push so they hear about approval)</li>
+ *   <li>{@code /api/admin/**}: ACTIVE entrance admins with a verified email</li>
+ *   <li>everything else under {@code /api/**}: ACTIVE members with a verified email</li>
  * </ul>
  * Entrance scoping (a member only sees their own entrance) is enforced in the services.
  */
@@ -62,8 +62,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/push/**").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/billing/webhook").permitAll()
                         .requestMatchers("/api/admin/**").access(AuthorizationManagers.allOf(
-                                hasAuthority("ROLE_ENTRANCE_ADMIN"), hasAuthority("STATUS_ACTIVE")))
-                        .requestMatchers("/api/**").hasAuthority("STATUS_ACTIVE")
+                                hasAuthority("ROLE_ENTRANCE_ADMIN"), hasAuthority("STATUS_ACTIVE"),
+                                hasAuthority(AuthUserAuthentication.EMAIL_VERIFIED)))
+                        .requestMatchers("/api/**").access(AuthorizationManagers.allOf(
+                                hasAuthority("STATUS_ACTIVE"), hasAuthority(AuthUserAuthentication.EMAIL_VERIFIED)))
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(rs -> rs
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtConverter))
@@ -82,7 +84,10 @@ public class SecurityConfig {
     private AccessDeniedHandler accessDeniedHandler() {
         return (request, response, ex) -> {
             Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-            if (auth != null && auth.getPrincipal() instanceof AuthUser user && !user.isActive()) {
+            if (auth != null && auth.getPrincipal() instanceof AuthUser user && !user.emailVerified()) {
+                ProblemJsonWriter.write(response, HttpStatus.FORBIDDEN, "EMAIL_NOT_VERIFIED",
+                        "Please confirm your email address first");
+            } else if (auth != null && auth.getPrincipal() instanceof AuthUser user && !user.isActive()) {
                 ProblemJsonWriter.write(response, HttpStatus.FORBIDDEN, "MEMBERSHIP_NOT_ACTIVE",
                         "Your entrance membership is not active yet");
             } else {

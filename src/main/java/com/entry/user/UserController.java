@@ -1,5 +1,6 @@
 package com.entry.user;
 
+import com.entry.auth.AuthService;
 import com.entry.security.AuthUser;
 import com.entry.user.dto.ResidentDto;
 import com.entry.user.dto.UpdateProfileRequest;
@@ -9,6 +10,8 @@ import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,11 +29,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserController {
 
     private final UserService userService;
+    private final AuthService authService;
 
     /** Available to PENDING users too (used by the "waiting for approval" screen). */
     @GetMapping("/me")
     public UserDto me(@AuthenticationPrincipal AuthUser me) {
         return userService.getMe(me);
+    }
+
+    /** Sends a new verification email (rate limited). Does nothing if the email is already confirmed. */
+    @PostMapping("/me/verification-email")
+    public ResponseEntity<Void> resendVerification(@AuthenticationPrincipal AuthUser me) {
+        authService.resendVerification(me);
+        return ResponseEntity.noContent().build();
     }
 
     @PutMapping("/me")

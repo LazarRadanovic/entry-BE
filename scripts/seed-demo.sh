@@ -12,7 +12,7 @@ if curl -sf -X POST "$API/api/auth/login" -H 'Content-Type: application/json' -d
   echo "Demo data already exists."; exit 0
 fi
 
-ADMIN=$(curl -sf -X POST "$API/api/auth/register" -H 'Content-Type: application/json' -d "{\"email\":\"ana@entry.local\",\"password\":\"$PW\",\"firstName\":\"Ana\",\"lastName\":\"Marković\",\"floor\":\"4\",\"apartment\":\"12\",\"newEntrance\":{\"name\":\"Entrance 3\",\"address\":\"Beogradska 12\"}}" | j "['accessToken']")
+ADMIN=$(curl -sf -X POST "$API/api/auth/register" -H 'Content-Type: application/json' -d "{\"email\":\"ana@entry.local\",\"password\":\"$PW\",\"firstName\":\"Ana\",\"lastName\":\"Marković\",\"floor\":\"4\",\"apartment\":\"12\",\"newEntrance\":{\"name\":\"Ulaz 3\",\"street\":\"Beogradska\",\"houseNumber\":\"12\",\"entranceNumber\":\"3\",\"city\":\"Beograd\"}}" | j "['accessToken']")
 CODE=$(curl -sf "$API/api/entrances/current" -H "Authorization: Bearer $ADMIN" | j "['inviteCode']")
 
 reg() { # email first last floor apt
@@ -21,6 +21,10 @@ reg() { # email first last floor apt
 MARKO=$(reg marko@entry.local Marko Jovanović 2 5)
 JELENA=$(reg jelena@entry.local Jelena Kovač 3 9)
 reg petar@entry.local Petar Nikolić 1 2 >/dev/null   # stays PENDING to demo approvals
+
+# Demo accounts skip the email confirmation link (needs the compose Postgres; override with PSQL=...)
+PSQL=${PSQL:-docker compose -f "$(dirname "$0")/../docker-compose.yml" exec -T postgres psql -U entry -d entry -q}
+$PSQL -c "UPDATE app_user SET email_verified_at = now() WHERE email LIKE '%@entry.local' AND email_verified_at IS NULL"
 post "/api/admin/members/$MARKO/approve" "$ADMIN" '{}' >/dev/null
 post "/api/admin/members/$JELENA/approve" "$ADMIN" '{}' >/dev/null
 

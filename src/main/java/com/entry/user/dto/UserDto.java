@@ -11,6 +11,7 @@ import java.util.UUID;
 public record UserDto(
         UUID id,
         String email,
+        boolean emailVerified,
         String firstName,
         String lastName,
         String floor,
@@ -23,7 +24,7 @@ public record UserDto(
 
     /** Requires {@code user.getEntrance()} to be loaded (call inside a transaction). */
     public static UserDto from(User u, String avatarUrl) {
-        return new UserDto(u.getId(), u.getEmail(), u.getFirstName(), u.getLastName(), u.getFloor(),
+        return new UserDto(u.getId(), u.getEmail(), u.isEmailVerified(), u.getFirstName(), u.getLastName(), u.getFloor(),
                 u.getApartment(), u.getRole(), u.getStatus(), avatarUrl, EntranceSummary.from(u.getEntrance()),
                 u.getCreatedAt());
     }

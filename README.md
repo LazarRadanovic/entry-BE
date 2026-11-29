@@ -33,12 +33,37 @@ cp .env.example .env                    # paste them into VAPID_PUBLIC_KEY / VAP
 Without keys the app works normally; only Web Push is off. In-app and WebSocket notifications still work.
 Browsers only allow push on `https://` or `http://localhost`. On iOS, push works only after the PWA is added to the home screen.
 
+### Account emails: verification and password reset
+New accounts must **confirm their email** before they can use the app. Until then a user can only log in, see and
+edit their own profile (`/api/users/me/**`), and register for push. Everything else answers
+`403 EMAIL_NOT_VERIFIED`, and the WebSocket refuses to connect. A join request reaches the entrance admin only after
+the email is confirmed. Accounts that existed before this feature are treated as confirmed.
+
+Links point at `APP_URL`: `/verify-email?token=…` (valid 48 h) and `/reset-password?token=…` (valid 1 h). Each link
+works once, and sending a new one cancels the older ones. Resending is limited to one email a minute. A password reset
+also confirms the email and logs out every session.
+
+Without `SPRING_MAIL_HOST` nothing is sent. Instead, the backend **logs** each email, link included
+(`docker compose logs backend | grep -A12 "Email to"`). To send real emails, set the `SPRING_MAIL_*` variables in
+`.env` (any SMTP server works; [Mailpit](https://mailpit.axllent.org) is handy for local testing).
+`scripts/seed-demo.sh` marks its demo accounts as confirmed straight in the database.
+
 ### Subscriptions (optional): free trial, then Stripe
 Every new entrance gets a **free trial** (`BILLING_TRIAL_DAYS`, default 30). After that an entrance admin must
 subscribe. Otherwise the entrance becomes **read-only**: everyone can still open and read everything (feed, chat,
 costs, polls…) and gets live updates, but posting or changing anything answers `402 SUBSCRIPTION_REQUIRED` (own
 profile, push settings and marking notifications read still work). Nothing is deleted. Admins get reminders 7, 3
 and 1 days before the trial ends, plus a banner in the app.
+
+**One trial per entrance and per person.** The trial is decided when the admin who created the entrance confirms
+their email, and it starts at that moment. It is refused (the entrance starts read-only, and `GET /api/billing` returns
+`trialDeniedReason`) if:
+- `ADDRESS_USED`: the same building entrance already had a trial. Addresses are compared normalized (Cyrillic or Latin,
+  č/ć/š/ž/đ, "ul."/"ulica", "bul."/"bulevar", "12 A" = "12a", and no entrance number = entrance 1); see `AddressKey`.
+- `PERSON_USED`: the admin's email already had a trial. `+tags` are ignored, and for Gmail the dots too; see `PersonKey`.
+
+Claims live in `trial_claim` (SHA-256 hashes only) and are kept even if an entrance is deleted. Registrations that are
+never confirmed claim nothing. Claims are recorded even while billing is off.
 
 Without Stripe keys, billing is **off**: nothing is enforced and every entrance is free. To turn it on with Stripe
 **test mode**:
@@ -70,7 +95,10 @@ keep it in sync afterwards (renewals, failed payments, cancellations).
 | `STRIPE_SECRET_KEY` / `STRIPE_PRICE_ID` | empty | billing is enforced only when both are set |
 | `STRIPE_WEBHOOK_SECRET` | empty | `whsec_…`, for `/api/billing/webhook` |
 | `BILLING_PRICE_LABEL` | empty | text shown next to Subscribe, e.g. `€8.99 / mesečno` |
-| `APP_URL` | `http://localhost:4200` | frontend URL that Stripe redirects back to |
+| `APP_URL` | `http://localhost:4200` | frontend URL: Stripe redirects back here; email links point here |
+| `MAIL_FROM` | `Entry <no-reply@localhost>` | sender of verification / reset emails |
+| `SPRING_MAIL_HOST` / `SPRING_MAIL_PORT` | empty / `587` | SMTP server; when empty, emails are only logged |
+| `SPRING_MAIL_USERNAME` / `SPRING_MAIL_PASSWORD` | empty | SMTP login |
 
 ## Tests
 ```bash
@@ -106,13 +134,17 @@ with `?cursor=…`. `size` is optional.
 | Method | Path | Notes |
 |---|---|---|
 | **Auth** | | |
-| POST | `/api/auth/register` | `{email, password, firstName, lastName, floor, apartment, inviteCode}` **or** `{…, newEntrance: {name, address}}` |
+| POST | `/api/auth/register` | `{email, password, firstName, lastName, floor, apartment, inviteCode}` **or** `{…, newEntrance: {name, street, houseNumber, entranceNumber?, city}}` |
 | POST | `/api/auth/login` | `{email, password}` → `{accessToken, expiresIn, user}`, plus a refresh cookie |
+| POST | `/api/auth/verify-email` | `{token}` from the email link → 204. No login needed |
+| POST | `/api/auth/forgot-password` | `{email}` → always 204 (never says whether the account exists) |
+| POST | `/api/auth/reset-password` | `{token, password}` → 204; ends every session |
 | POST | `/api/auth/refresh` | uses the refresh cookie |
 | POST | `/api/auth/logout` | |
 | **Me / residents** | | |
 | GET / PUT | `/api/users/me` | PUT `{firstName, lastName, floor, apartment}` (pending users allowed) |
 | PUT / DELETE | `/api/users/me/avatar` | multipart field `file` |
+| POST | `/api/users/me/verification-email` | send the confirmation link again (`429 RESEND_TOO_SOON` within a minute) |
 | GET | `/api/users`, `/api/users/{id}` | active residents of your entrance |
 | GET | `/api/presence` | residents online right now |
 | GET | `/api/entrances/current` | `inviteCode` only for admins |

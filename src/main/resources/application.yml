@@ -57,12 +57,23 @@ app:
     price-label: ${BILLING_PRICE_LABEL:}
     # Public URL of the frontend (Stripe redirects back here after checkout)
     app-url: ${APP_URL:http://localhost:4200}
+  mail:
+    # Sender of verification / password-reset emails. SMTP is configured with SPRING_MAIL_HOST, SPRING_MAIL_PORT,
+    # SPRING_MAIL_USERNAME, SPRING_MAIL_PASSWORD (see .env.example). Without SPRING_MAIL_HOST links are only logged.
+    from: ${MAIL_FROM:Entry <no-reply@localhost>}
+    verify-token-ttl: 48h
+    reset-token-ttl: 1h
+    resend-cooldown: 60s
 
 management:
   endpoints:
     web:
       exposure:
         include: health
+  health:
+    # an SMTP outage (or no SMTP at all) must not mark the app as down; email failures are logged
+    mail:
+      enabled: false
 
 springdoc:
   swagger-ui:

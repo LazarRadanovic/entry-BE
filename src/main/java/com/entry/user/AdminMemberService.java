@@ -22,16 +22,22 @@ public class AdminMemberService {
     private final UserMapper userMapper;
     private final ApplicationEventPublisher events;
 
+    /** Pending join requests are listed only once the person confirmed their email. */
     @Transactional(readOnly = true)
     public List<MemberDto> list(AuthUser admin, UserStatus status) {
         return users.findByEntrance_IdAndStatusOrderByCreatedAtAsc(admin.entranceId(), status)
-                .stream().map(userMapper::toMember).toList();
+                .stream()
+                .filter(u -> status != UserStatus.PENDING || u.isEmailVerified())
+                .map(userMapper::toMember).toList();
     }
 
     @Transactional
     public MemberDto approve(AuthUser admin, UUID memberId) {
         User user = loadOther(admin, memberId);
         requireStatus(user, UserStatus.PENDING);
+        if (!user.isEmailVerified()) {
+            throw ApiException.conflict("EMAIL_NOT_VERIFIED", "This person has not confirmed their email yet");
+        }
         user.setStatus(UserStatus.ACTIVE);
         events.publishEvent(new MemberApprovedEvent(admin.entranceId(), user.getId(), admin.id()));
         return userMapper.toMember(user);

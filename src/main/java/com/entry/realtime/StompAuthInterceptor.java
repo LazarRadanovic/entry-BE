@@ -53,7 +53,7 @@ public class StompAuthInterceptor implements ChannelInterceptor {
         try {
             Jwt jwt = jwtDecoder.decode(header.substring(7));
             AuthUser user = principalLoader.loadPrincipal(jwt.getSubject());
-            if (!user.isActive()) {
+            if (!user.canUseApp()) {
                 throw new MessageDeliveryException("Membership is not active");
             }
             return new AuthUserAuthentication(user, jwt.getTokenValue());
@@ -79,7 +79,7 @@ public class StompAuthInterceptor implements ChannelInterceptor {
             throw new MessageDeliveryException("Not authenticated");
         }
         AuthUser fresh = principalLoader.loadPrincipal(auth.getPrincipal().id().toString());
-        if (!fresh.isActive()) {
+        if (!fresh.canUseApp()) {
             throw new MessageDeliveryException("Membership is not active");
         }
         return fresh;
